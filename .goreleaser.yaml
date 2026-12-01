@@ -1,0 +1,19 @@
+# Release builds: `goreleaser release` on a tag puts these on the GitHub release.
+version: 2
+project_name: myna
+builds:
+  - main: ./cmd/myna
+    binary: myna
+    env: [CGO_ENABLED=0]
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    ldflags: ["-s -w -X github.com/costasmicha/myna/internal/myna.Version={{ .Version }}"]
+archives:
+  - name_template: "myna_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+checksum:
+  name_template: checksums.txt
+# Homebrew: add a `brews:` section pointing at a tap repo once the repo is on GitHub.

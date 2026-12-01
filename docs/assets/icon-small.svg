@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="myna">
+  <rect width="1024" height="1024" rx="224" fill="#F4F1EA"/>
+  <!-- head, eye and beak from icon.svg, cropped to the head and scaled for 16-48px -->
+  <g transform="translate(-723.86 -211.86) scale(1.7655)">
+  <path fill="#0D0D0D" d="
+    M 708 210
+    L 670 158
+    L 664 196
+    L 626 154
+    L 624 196
+    C 550 198 492 242 460 310
+    C 560 360 624 436 628 536
+    C 632 650 560 754 426 812
+    C 378 832 326 846 284 850
+    C 334 862 420 864 492 846
+    C 636 810 714 700 714 540
+    L 714 220
+    Z
+  "/>
+  <g transform="translate(-18 0)">
+    <path fill="#F5B700" d="M 738 220 C 818 220 894 236 948 260 L 738 294 Z"/>
+    <polygon fill="#F5B700" points="738,322 926,300 738,388"/>
+  </g>
+  <path fill="#F5B700" d="
+    M 678 278
+    C 678 242 650 218 614 218
+    C 584 218 558 234 536 258
+    L 486 304
+    L 584 346
+    C 642 342 678 316 678 278
+    Z
+  "/>
+  <circle cx="626" cy="276" r="27" fill="#0D0D0D"/>
+</g>
+</svg>

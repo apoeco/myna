@@ -1,0 +1,39 @@
+#!/bin/sh
+# Runs the myna binary. The plugin and the skills call this script, and a symlink to it can put
+# myna on your own PATH (ln -s .../bin/myna ~/bin/myna). It finds the binary: one built from this
+# folder (rebuilt when the Go source is newer), else a myna installed on the PATH (Homebrew or a
+# release download).
+
+# Where this script really lives, following symlinks, so the source is found from a link too.
+resolve() {
+  p=$1
+  while [ -L "$p" ]; do
+    link=$(readlink "$p")
+    case $link in /*) p=$link ;; *) p=$(dirname "$p")/$link ;; esac
+  done
+  echo "$(cd "$(dirname "$p")" && pwd -P)/$(basename "$p")"
+}
+self=$(resolve "$0")
+root=$(cd "$(dirname "$self")/.." && pwd -P)
+bin="$root/dist/myna"
+
+if command -v go >/dev/null 2>&1 && [ -f "$root/go.mod" ]; then
+  if [ ! -x "$bin" ] || [ -n "$(find "$root/cmd" "$root/internal" "$root/go.mod" -newer "$bin" 2>/dev/null | head -n 1)" ]; then
+    (cd "$root" && go build -o "$bin.$$" ./cmd/myna && mv "$bin.$$" "$bin") >&2 || exit 1
+  fi
+fi
+[ -x "$bin" ] && exec "$bin" "$@"
+
+# No build here: use another myna on the PATH, skipping this script and links to it.
+old_ifs=$IFS
+IFS=:
+for dir in $PATH; do
+  [ -x "$dir/myna" ] || continue
+  [ "$(resolve "$dir/myna")" = "$self" ] && continue
+  IFS=$old_ifs
+  exec "$dir/myna" "$@"
+done
+IFS=$old_ifs
+
+echo "myna: no myna binary found. Install one (a release from https://github.com/costasmicha/myna/releases), or install Go so this script can build it." >&2
+exit 127

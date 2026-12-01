@@ -1,0 +1,12 @@
+{
+  "name": "myna",
+  "description": "myna: a work log that Claude keeps as you work, for invoices, weekly updates and brag docs.",
+  "owner": { "name": "Costas Michalostamou" },
+  "plugins": [
+    {
+      "name": "myna",
+      "source": "./",
+      "description": "A log of finished work that Claude keeps as you work, for itemised invoices, weekly updates and brag docs."
+    }
+  ]
+}
