@@ -57,6 +57,9 @@ func checkLog(l *Log, c *Conf, r [2]string) (errs, warns []string) {
 		if d.Hours != nil && withHours == len(items) && len(items) > 0 && math.Abs(sum-*d.Hours) > 0.001 {
 			e("%s: items add up to %s but the day says %s", d.Date, formatHours(sum), formatHours(*d.Hours))
 		}
+		if d.Hours != nil && *d.Hours > 0 && len(items) == 0 {
+			w("%s bills %s but has no items; add what was done, or myna hours %s 0h if it doesn't bill", d.Date, formatHours(*d.Hours), d.Date)
+		}
 		if dayHoursOf(d) == nil {
 			if isWeekend(d.Date) && d.Hours == nil {
 				w("%s is a %s with no hours; ask whether it bills, then myna hours %s <h> (0h to leave it out)", d.Date, weekdayName(d.Date), d.Date)
@@ -128,5 +131,82 @@ func checkLog(l *Log, c *Conf, r [2]string) (errs, warns []string) {
 			}
 		}
 	}
-	return errs, warns
+	return errs, append(warns, repeatedPRs(l, c, r)...)
+}
+
+// followupTag marks an item as different work from the PR's other items in the period, such as a
+// rework after review. It is the one tag myna reads.
+const followupTag = "followup"
+
+// repeatedPRs warns about a PR with items on more than one day of a billing period: usually the same
+// work logged twice, such as "built" one day and "merged" the next. Reviews don't count, since each
+// is its own round, and neither do items tagged followup.
+func repeatedPRs(l *Log, c *Conf, r [2]string) []string {
+	type group struct {
+		ref   string
+		items []*Item
+	}
+	groups := map[string]*group{}
+	var order []string
+	for _, d := range l.daysIn(r) {
+		period := periodStart(d.Date, c)
+		for _, p := range d.Projects {
+			for _, it := range p.Items {
+				if kindOf(it.Text, c) == "reviewed" || contains(it.Tags, followupTag) {
+					continue
+				}
+				for _, ref := range it.Refs {
+					key := prKey(ref, c)
+					if key == "" {
+						continue
+					}
+					g := groups[period+" "+key]
+					if g == nil {
+						g = &group{ref: ref}
+						groups[period+" "+key] = g
+						order = append(order, period+" "+key)
+					}
+					if n := len(g.items); n == 0 || g.items[n-1] != it {
+						g.items = append(g.items, it)
+					}
+				}
+			}
+		}
+	}
+	var warns []string
+	for _, k := range order {
+		g := groups[k]
+		var days, places, later []string
+		for i, it := range g.items {
+			days = append(days, it.Day)
+			places = append(places, itemPlace(it))
+			if i > 0 {
+				later = append(later, it.ID)
+			}
+		}
+		if len(uniq(days)) < 2 {
+			continue
+		}
+		tag := "tag the later item: myna amend " + later[0] + " --tag " + followupTag
+		if len(later) > 1 {
+			tag = fmt.Sprintf("tag each later item with myna amend <id> --tag %s (%s)", followupTag, strings.Join(later, ", "))
+		}
+		warns = append(warns, fmt.Sprintf("%s has items on %d days: %s. If it's the same work, fold it into one item (myna amend, then myna remove the rest); if it's different work, %s",
+			g.ref, len(uniq(days)), strings.Join(places, ", "), tag))
+	}
+	return warns
+}
+
+// periodStart is the first day of the billing period a date is in, or "" when the client's period
+// settings are broken: check and suggest then treat the log as one period rather than fail.
+func periodStart(date string, c *Conf) (start string) {
+	defer func() {
+		if rec := recover(); rec != nil {
+			if _, ok := rec.(userError); !ok {
+				panic(rec)
+			}
+			start = ""
+		}
+	}()
+	return periodContaining(date, c)[0]
 }

@@ -100,9 +100,10 @@ The result is a list of **days**. Each has its hours and its **projects**, each 
 - **One item is one piece of work.** Its text is a short phrase a client's manager would recognise, starting with a past-tense verb that says what happened ("merged", "wrote", "met"). The verb sets the item's **kind** (below).
 - **Optional hours**, only when the item has its own.
 - **Optional refs**: what the item is about (below).
-- **Optional tags**: free labels for anything else. Tools keep them and don't interpret them.
+- **Optional tags**: free labels for anything else. Tools keep them and don't interpret them, except `followup` (below).
 - **Drafts** (`draft: true`) are proposals, for example from `suggest`. Reports count them and `check` lists them until they are confirmed or removed.
 - Testing, QA evidence and review fixes for the same PR on the same day go into that PR's one item.
+- **One item per PR per billing period.** Later work on the PR goes into that item, and so does its merge: "fixed the export timeout" becomes "fixed and merged the export timeout", on the day it was logged. A second item for the PR is for different work, such as a rework after review or a new problem, and is tagged `followup`. `check` warns about the others. Reviews don't count, since each round of review is its own item.
 - A meeting's length, when it matters, is part of its text: `met for weekly planning, 2h`. On a split day, the length is the item's hours instead.
 
 ### Kinds
@@ -111,7 +112,7 @@ Every item has a **kind**, taken from its leading verb. The text stays natural l
 
 | Kind | Built-in verbs | Refs | Found by the source |
 |---|---|---|---|
-| **shipped** | merged, released, deployed, shipped, launched | needs a PR or ticket. A PR ships once | GitHub merges |
+| **shipped** | merged, released, deployed, shipped, launched | needs a PR or ticket. A PR ships once, and a merge later in the period goes into the PR's item | GitHub merges |
 | **built** | built, fixed, implemented, refactored, designed, prototyped, migrated, upgraded | needs a PR or ticket | git commits, open PRs |
 | **reviewed** | reviewed, approved, tested | needs a PR | GitHub reviews |
 | **researched** | investigated, researched, analysed, analyzed, evaluated, explored | | |
@@ -244,8 +245,9 @@ Built (`myna help` for the flags):
 ```
 myna add <what> [refs...] [-p <project>] [-h 3h] [-d <date>] [--tag <t>]   add an item
 myna amend <id|ref> [<what>] [refs...] [-p <project>] [-h 3h] [-d <date>] reword or move an item, keeping its refs and adding new ones
+           [--move <date>] [--clear hours|refs|tags] [--tag <t>]          --move puts it on another day; --clear empties a field
 myna remove <id|ref> | confirm <id>... | confirm --all [range]            remove an item; confirm drafts
-myna hours <date> <h>                                                      set a day's billed hours
+myna hours <date> <h> [--flat]                                             set a day's billed hours; --flat clears its items' own hours
 myna close <range>                                                         mark a range invoiced
 myna today | last                                                          today's log; the last item logged
 myna ls [range] [--style pretty|short|json|events] [--drafts]              the log; short shows ids
@@ -260,7 +262,7 @@ myna import <file>...                                                      add a
 myna where [--save <slug>] | init <slug> | config [get|set] | clients | kinds | path | schema | version
 ```
 
-`suggest` covers merged PRs (an item that day for the PR or its ticket that doesn't say merged becomes an `amend`), reviews, open PRs that never appear, days with commits and nothing logged, and ticket keys in commits that no item that day names. Drafts come from PR titles, for the agent to reword. Projects come from earlier items with the same ticket or PR, or from the kind's `fallback`.
+`suggest` covers merged PRs (an item that doesn't say merged becomes an `amend`: one that day for the PR or its ticket, or one for the PR earlier in the billing period unless its day is invoiced), reviews, open PRs that never appear, days with commits and nothing logged, and ticket keys in commits that no item that day names. Drafts come from PR titles, for the agent to reword. Projects come from earlier items with the same ticket or PR, or from the kind's `fallback`.
 
 Without `--write` it only prints. With it, each add it can place in a project is written as a draft (`draft: true`, `by: suggest`), and the rest (amends, adds without a project, notes) are printed as before. Drafts set no day hours; confirming the first draft of a weekday that has no real item writes the default hours then. A draft that would break the log is printed instead of written. A removed draft counts as **dismissed**: `suggest` doesn't offer the same PR on that day again (any day, for an open PR), and says how many it left out. Running `--write` twice writes nothing new, since the drafts cover what it found.
 
