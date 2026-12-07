@@ -344,9 +344,9 @@ func (e *Env) suggest(l *Log, client *Client, r [2]string, roots []string, cwdTo
 	} else {
 		for _, pr := range gh.merged {
 			d := prDraft(pr, "merged", "shipped")
-			// A PR has one item per billing period: when it was logged earlier in the period, the
-			// merge rewords that item instead of adding one.
-			periodFrom := periodStart(pr.day, c)
+			// With pr-items = period, a PR has one item per billing period: when it was logged
+			// earlier in the period, the merge rewords that item instead of adding one.
+			periodFrom := safePeriod(pr.day, c)[0]
 			var sameDay []indexed
 			var shippedElsewhere, builtBefore *indexed
 			shippedBefore := false
@@ -358,7 +358,7 @@ func (e *Env) suggest(l *Log, client *Client, r [2]string, roots []string, cwdTo
 					sameDay = append(sameDay, it)
 					continue
 				}
-				if it.Day < pr.day && it.Day >= periodFrom {
+				if c.perPeriod() && it.Day < pr.day && it.Day >= periodFrom {
 					switch it.kind {
 					case "shipped":
 						shippedBefore = true

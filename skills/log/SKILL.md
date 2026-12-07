@@ -19,8 +19,8 @@ The log backs the user's invoices and status reports, so each item is an **invoi
    - Otherwise, reuse a name from `myna projects`. Coin a new one only when none fits.
 3. **Write the item** by the rules below.
 4. **Add it**: `myna add "<what>" <refs...> -p "<project>"`. A bare `#123` gets this repo's name.
-   - If the PR already has an item this billing period (`myna ls --style short` lists the period's items with their ids and refs), fold the new work into that item instead: `myna amend <id> "<the whole item, reworded>"`. Add a second item only for different work, such as a rework after review or a new problem, and tag it: `--tag followup`.
    - If `add` says that day already has an item for the PR, fold the new work into that item with the `amend` command it prints, rewording the whole item.
+   - If `add` says the PR already has an item this billing period (clients with `pr-items = period` keep one item per PR per period), do the same. If the new work is different work, such as a rework after review or a new problem, add it again with `--tag followup` instead.
    - If `add` refuses for another reason, it names the rule and writes nothing. Fix the item and add it again.
 5. **Tell the user** in one line what you logged.
 
@@ -31,7 +31,7 @@ Done when `myna add` or `myna amend` printed the item.
 Start with a past-tense verb that says what happened. The verb sets the item's **kind**, which decides what refs it needs and how reports group it. `myna kinds` lists the verbs:
 
 - **shipped** (merged, released, deployed): your PR landed that day. Needs the PR.
-- **built** (built, fixed, implemented, refactored, designed): work on a PR or ticket that hasn't landed. When it merges on a later day of the same billing period, say so in that item rather than adding one: `myna amend <id> "fixed and merged ..."`. The item stays on its day. A merge in a later period gets its own **merged** item.
+- **built** (built, fixed, implemented, refactored, designed): work on a PR or ticket that hasn't landed. When it merges on a later day, that day gets its own **merged** item. If `add` says the PR already has an item this billing period, say so in that item instead: `myna amend <id> "fixed and merged ..."`. It stays on its day.
 - **reviewed** (reviewed, approved, tested): someone else's PR. Needs the PR.
 - **researched** (investigated, researched, evaluated): research that reached a conclusion.
 - **wrote** (wrote, drafted, documented, specified): a doc. Link it.
@@ -41,7 +41,7 @@ Start with a past-tense verb that says what happened. The verb sets the item's *
 
 Combine verbs when one item covers both ("filed and built ..."). The most significant one sets the kind.
 
-One item per PR per billing period, and one per ticket per day. Testing, QA evidence, risk assessment and review fixes belong in that item ("..., with QA evidence"). Reviews are the exception: each round of review on someone else's PR is its own item. Describe the outcome in plain words a client can read: what changed for them, with secrets, customer data and internal URLs left out.
+One item per PR or ticket per day, or per billing period for a PR when the client has `pr-items = period`. Testing, QA evidence, risk assessment and review fixes belong in that item ("..., with QA evidence"). Describe the outcome in plain words a client can read: what changed for them, with secrets, customer data and internal URLs left out.
 
 **Refs** go after the text as separate arguments: `ABC-123` for a ticket, `#45` or `repo#45` for a PR, a short link such as `notion:<id>` when `client.conf` has a `link notion` rule, or a URL on one of the client's systems.
 

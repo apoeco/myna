@@ -138,10 +138,18 @@ func checkLog(l *Log, c *Conf, r [2]string) (errs, warns []string) {
 // rework after review. It is the one tag myna reads.
 const followupTag = "followup"
 
-// repeatedPRs warns about a PR with items on more than one day of a billing period: usually the same
-// work logged twice, such as "built" one day and "merged" the next. Reviews don't count, since each
-// is its own round, and neither do items tagged followup.
+// countsForPeriod is whether an item counts toward pr-items = period's one item per PR: reviews
+// don't, since each is its own round, and neither do items tagged followup.
+func countsForPeriod(it *Item, c *Conf) bool {
+	return kindOf(it.Text, c) != "reviewed" && !contains(it.Tags, followupTag)
+}
+
+// repeatedPRs warns, with pr-items = period, about a PR with items on more than one day of a
+// billing period: usually the same work logged twice, such as "built" one day and "merged" the next.
 func repeatedPRs(l *Log, c *Conf, r [2]string) []string {
+	if !c.perPeriod() {
+		return nil
+	}
 	type group struct {
 		ref   string
 		items []*Item
@@ -149,10 +157,10 @@ func repeatedPRs(l *Log, c *Conf, r [2]string) []string {
 	groups := map[string]*group{}
 	var order []string
 	for _, d := range l.daysIn(r) {
-		period := periodStart(d.Date, c)
+		period := safePeriod(d.Date, c)[0]
 		for _, p := range d.Projects {
 			for _, it := range p.Items {
-				if kindOf(it.Text, c) == "reviewed" || contains(it.Tags, followupTag) {
+				if !countsForPeriod(it, c) {
 					continue
 				}
 				for _, ref := range it.Refs {
@@ -197,16 +205,39 @@ func repeatedPRs(l *Log, c *Conf, r [2]string) []string {
 	return warns
 }
 
-// periodStart is the first day of the billing period a date is in, or "" when the client's period
-// settings are broken: check and suggest then treat the log as one period rather than fail.
-func periodStart(date string, c *Conf) (start string) {
+// safePeriod is the billing period a date is in, or the whole log when the client's period settings
+// are broken (they are reported elsewhere), so the one-item-per-period rule never makes a command fail.
+func safePeriod(date string, c *Conf) (p [2]string) {
 	defer func() {
 		if rec := recover(); rec != nil {
 			if _, ok := rec.(userError); !ok {
 				panic(rec)
 			}
-			start = ""
+			p = [2]string{"0000-01-01", "9999-12-31"}
 		}
 	}()
-	return periodContaining(date, c)[0]
+	return periodContaining(date, c)
+}
+
+// itemThisPeriod is, with pr-items = period, an item on another day of date's billing period that
+// names one of the PRs: the item that new work on the PR goes into. It returns the ref it matched.
+func itemThisPeriod(l *Log, c *Conf, date string, prs []string) (*Item, string) {
+	if !c.perPeriod() || len(prs) == 0 {
+		return nil, ""
+	}
+	p := safePeriod(date, c)
+	var best *Item
+	ref := ""
+	for _, it := range l.Items {
+		if it.Day == date || it.Day < p[0] || it.Day > p[1] || !countsForPeriod(it, c) || (best != nil && it.Day >= best.Day) {
+			continue
+		}
+		for _, r := range it.Refs {
+			if k := prKey(r, c); k != "" && contains(prs, k) {
+				best, ref = it, r // the earliest, since that's where the PR's one item lives
+				break
+			}
+		}
+	}
+	return best, ref
 }

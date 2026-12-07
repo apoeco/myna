@@ -22,7 +22,7 @@ myna is a log of finished work that your coding agent keeps for you. When the ag
     met for weekly planning, 2h
 ```
 
-myna records **what** you did: one item per piece of work (a PR, ticket, doc or meeting), written by the agent that did the work, while it still remembers, and checked against GitHub before you invoice. Hours are a flat day rate unless you say otherwise.
+myna records **what** you did: one item per PR, ticket, doc or meeting per day, written by the agent that did the work, while it still remembers, and checked against GitHub before you invoice. Hours are a flat day rate unless you say otherwise.
 
 ## How it works
 

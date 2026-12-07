@@ -225,11 +225,15 @@ func TestWithMerged(t *testing.T) {
 	}
 }
 
-// A PR has one item per billing period: a merge after the PR was logged rewords that item.
+// With pr-items = period, a PR has one item per billing period: a merge after the PR was logged
+// rewords that item.
 func TestSuggestRewordsTheItemOfAPRThatMergesLater(t *testing.T) {
-	c, probs := parseConf("name = Acme\ntracker = linear\nlinear-workspace = acme\nticket-keys = ABC\ngithub-org = acme-co\nrepo web = storefront\ninvoiced = 2026-12-01..2026-12-01\n", "client.conf")
-	if len(probs) > 0 {
-		t.Fatal(probs)
+	conf := func(extra string) *Conf {
+		c, probs := parseConf("name = Acme\ntracker = linear\nlinear-workspace = acme\nticket-keys = ABC\ngithub-org = acme-co\nrepo web = storefront\ninvoiced = 2026-12-01..2026-12-01\n"+extra, "client.conf")
+		if len(probs) > 0 {
+			t.Fatal(probs)
+		}
+		return c
 	}
 	at := time.Date(2026, 12, 7, 18, 0, 0, 0, time.UTC)
 	add := func(id, day, text string, refs ...string) Event {
@@ -259,12 +263,26 @@ func TestSuggestRewordsTheItemOfAPRThatMergesLater(t *testing.T) {
 		}
 		return gh(dir, name, args...)
 	})
-	res := e.suggest(l, &Client{Slug: "acme", Conf: c}, [2]string{"2026-12-01", "2026-12-15"}, nil, "")
-	var got []string
-	for _, s := range res.Suggestions {
-		got = append(got, s.Date+" "+s.Action+" "+s.Note+" | "+commandFor(s))
+	run := func(c *Conf) string {
+		res := e.suggest(l, &Client{Slug: "acme", Conf: c}, [2]string{"2026-12-01", "2026-12-15"}, nil, "")
+		var got []string
+		for _, s := range res.Suggestions {
+			got = append(got, s.Date+" "+s.Action+" "+s.Note+" | "+commandFor(s))
+		}
+		return strings.Join(got, "\n")
 	}
-	want := []string{
+	// By default (pr-items = day), every merge day gets its own merged item.
+	day := []string{
+		`2026-12-02 add merged web#82: feat: search index | myna add "merged search index" web#82 -p "Checkout" -d 2026-12-02`,
+		`2026-12-03 add merged web#80: fix(ABC-3): rip button offline | myna add "merged rip button offline" ABC-3 web#80 -p "Checkout" -d 2026-12-03`,
+		`2026-12-03 note web#81 merged on 2026-12-03, but the log has it as merged on 2026-12-02 | `,
+		`2026-12-04 add merged web#83: feat: export | myna add "merged export" web#83 -p "Checkout" -d 2026-12-04`,
+		`2026-12-05 add merged web#85: fix: totals | myna add "merged totals" web#85 -p "Checkout" -d 2026-12-05`,
+	}
+	if got := run(conf("")); got != strings.Join(day, "\n") {
+		t.Fatalf("pr-items = day, got:\n%s\nwant:\n%s", got, strings.Join(day, "\n"))
+	}
+	period := []string{
 		// Logged in the period before: this period gets its own item.
 		`2026-12-02 add merged web#82: feat: search index | myna add "merged search index" web#82 -p "Checkout" -d 2026-12-02`,
 		// Logged earlier in the period: reword that item, by id, wherever it is.
@@ -274,7 +292,7 @@ func TestSuggestRewordsTheItemOfAPRThatMergesLater(t *testing.T) {
 		// Work logged after the merge is other work.
 		`2026-12-05 add merged web#85: fix: totals | myna add "merged totals" web#85 -p "Checkout" -d 2026-12-05`,
 	}
-	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Fatalf("got:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	if got := run(conf("pr-items = period\n")); got != strings.Join(period, "\n") {
+		t.Fatalf("pr-items = period, got:\n%s\nwant:\n%s", got, strings.Join(period, "\n"))
 	}
 }

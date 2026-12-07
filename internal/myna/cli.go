@@ -352,6 +352,14 @@ func cmdAdd(e *Env, args []string) int {
 			}
 		}
 	}
+	// With pr-items = period, the same goes for the rest of the billing period, except for different
+	// work on the PR, which says so with the followup tag.
+	if kind != "reviewed" && !contains(o.multi["tag"], followupTag) && !o.bools["force"] {
+		if it, r := itemThisPeriod(l, cx.conf, date, prs); it != nil {
+			fail("%s already has an item this billing period, on %s (%s), so fold the new work into it:\n  %s\n  myna amend %s \"<the whole item, reworded>\"\nIf this is different work, such as a rework after review, add it with --tag %s",
+				r, it.Day, it.ID, itemLine(it), it.ID, followupTag)
+		}
+	}
 
 	ev := e.event(l, "add")
 	ev.Day, ev.Project, ev.Text, ev.Refs, ev.Tags, ev.Draft, ev.Source = date, project, text, refs, o.multi["tag"], o.bools["draft"], o.vals["source"]

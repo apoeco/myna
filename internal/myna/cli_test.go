@@ -485,29 +485,49 @@ func TestStoreDefaultsToHomeMyna(t *testing.T) {
 	eq(t, e.storeRoot(), filepath.Join(home, "myna"))
 }
 
-func TestCheckWarnsAboutAPRLoggedOnSeveralDays(t *testing.T) {
+func TestPRItemsPerPeriod(t *testing.T) {
 	h := setup(t)
 	h.env["MYNA_CLIENT"] = "acme"
 	h.ok([]string{"add", "built CSV export", "ABC-130", "web#51", "-p", "Checkout", "-d", "2026-11-24"})
 	later := regexp.MustCompile(`added (\w+)`).FindStringSubmatch(h.ok([]string{"add", "merged CSV export", "web#51", "-p", "Checkout", "-d", "2026-11-25"}).out)[1]
-	// Reviews are a round each, and a PR in two billing periods is fine.
 	h.ok([]string{"add", "reviewed the picker fix", "web#49", "-d", "2026-11-24"})
 	h.ok([]string{"add", "reviewed the picker fix again", "web#49", "-d", "2026-11-25"})
 	h.ok([]string{"add", "built search", "web#60", "-p", "Checkout", "-d", "2026-11-13"})
 	h.ok([]string{"add", "merged search", "web#60", "-p", "Checkout", "-d", "2026-11-17"})
+	// By default (pr-items = day) a PR gets an item each day it's worked on.
+	eq(t, h.ok([]string{"check", "all"}).out, "ok\n")
 
+	match(t, h.run([]string{"config", "set", "pr-items", "weekly"}).err, `pr-items must be day or period`)
+	h.ok([]string{"config", "set", "pr-items", "period"})
 	out := h.ok([]string{"check", "all"}).out
 	match(t, out, `warning: web#51 has items on 2 days: 2026-11-24 \w+ "built CSV export", 2026-11-25 `+later+` "merged CSV export"\. If it's the same work, fold it into one item \(myna amend, then myna remove the rest\); if it's different work, tag the later item: myna amend `+later+` --tag followup`)
+	// Reviews are a round each, and a PR in two billing periods is fine.
 	if strings.Contains(out, "web#49") || strings.Contains(out, "web#60") {
 		t.Fatalf("reviews and PRs in different periods don't count:\n%s", out)
 	}
+
+	// add points more work on the PR this period at its item, unless it's different work.
+	r := h.run([]string{"add", "fixed the CSV export encoding", "web#51", "-p", "Checkout", "-d", "2026-11-26"})
+	if r.code != 1 {
+		t.Fatalf("want a refusal, got %d: %s", r.code, r.out)
+	}
+	match(t, r.err, `web#51 already has an item this billing period, on 2026-11-24 \((\w+)\), so fold the new work into it:\n  built CSV export  ABC-130 web#51\n  myna amend \w+ "<the whole item, reworded>"\nIf this is different work, such as a rework after review, add it with --tag followup`)
+	h.ok([]string{"add", "fixed the CSV export encoding", "web#51", "-p", "Checkout", "-d", "2026-11-26", "--tag", "followup"})
+	h.ok([]string{"add", "reviewed the picker fix once more", "web#49", "-d", "2026-11-26"})
+	h.ok([]string{"add", "built search filters", "web#60", "-p", "Checkout", "-d", "2026-10-30"}) // another period
+
 	h.ok([]string{"amend", later, "--tag", "followup"})
 	match(t, h.ok([]string{"history", later}).out, `amend .*tags followup`)
 	eq(t, h.ok([]string{"check", "all"}).out, "ok\n")
+}
 
-	// A day that bills but has nothing on it is worth a look before invoicing.
+func TestCheckWarnsAboutABilledDayWithNoItems(t *testing.T) {
+	h := setup(t)
+	h.env["MYNA_CLIENT"] = "acme"
 	h.ok([]string{"hours", "2026-11-26", "8h"})
 	match(t, h.ok([]string{"check", "all"}).out, `warning: 2026-11-26 bills 8h but has no items`)
+	h.ok([]string{"hours", "2026-11-26", "0h"})
+	eq(t, h.ok([]string{"check", "all"}).out, "ok\n")
 }
 
 func TestAmendMovesAnItemToAnotherDay(t *testing.T) {
